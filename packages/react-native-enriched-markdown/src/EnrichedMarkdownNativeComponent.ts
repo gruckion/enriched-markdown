@@ -1,5 +1,8 @@
+import type React from 'react';
 import {
   codegenNativeComponent,
+  codegenNativeCommands,
+  type HostComponent,
   type ViewProps,
   type CodegenTypes,
   type ColorValue,
@@ -454,6 +457,22 @@ interface LinkContextMenuItemsConfig {
   items: ReadonlyArray<Readonly<LinkContextMenuItemConfig>>;
 }
 
+interface OnReadAloudTextEvent {
+  // Event codegen reads only `T[]` arrays.
+  leaves: { kind: string; text: string }[];
+}
+
+interface OnReadAloudTextPressEvent {
+  leaf: CodegenTypes.Int32;
+  offset: CodegenTypes.Int32;
+}
+
+interface OnReadAloudHighlightRectEvent {
+  y: CodegenTypes.Double;
+  height: CodegenTypes.Double;
+  word: boolean;
+}
+
 interface OnLinkContextMenuItemPressEvent {
   url: string;
   pattern: string;
@@ -594,6 +613,24 @@ export interface NativeProps extends ViewProps {
    */
   selectionHandleColor?: ColorValue;
   /**
+   * Read-aloud tint of the block being read. Translucent, so the selection shows through.
+   *
+   * @platform ios
+   */
+  readAloudBlockColor?: ColorValue;
+  /**
+   * Read-aloud tint of the word being spoken, drawn over the block tint.
+   *
+   * @platform ios
+   */
+  readAloudWordColor?: ColorValue;
+  /** The leaves after `requestReadAloudText`, and again after each render. */
+  onReadAloudText?: CodegenTypes.DirectEventHandler<OnReadAloudTextEvent>;
+  /** A plain tap on a text leaf while a read-aloud highlight shows. */
+  onReadAloudTextPress?: CodegenTypes.DirectEventHandler<OnReadAloudTextPressEvent>;
+  /** The highlighted word's line, or the block's when no word shows, when it moves. */
+  onReadAloudHighlightRect?: CodegenTypes.DirectEventHandler<OnReadAloudHighlightRectEvent>;
+  /**
    * MD4C parser flags configuration.
    * Controls how the markdown parser interprets certain syntax.
    */
@@ -710,6 +747,32 @@ export interface NativeProps extends ViewProps {
    */
   ellipsizeMode?: CodegenTypes.WithDefault<string, 'tail'>;
 }
+
+type ComponentType = HostComponent<NativeProps>;
+
+interface NativeCommands {
+  /** Reports the leaves now and after each later render. */
+  requestReadAloudText: (viewRef: React.ElementRef<ComponentType>) => void;
+  /** Offsets are UTF-16 into a leaf's text; a leaf of -1 hides that part. */
+  setReadAloudHighlight: (
+    viewRef: React.ElementRef<ComponentType>,
+    blockLeaf: CodegenTypes.Int32,
+    blockStart: CodegenTypes.Int32,
+    blockEnd: CodegenTypes.Int32,
+    wordLeaf: CodegenTypes.Int32,
+    wordStart: CodegenTypes.Int32,
+    wordEnd: CodegenTypes.Int32
+  ) => void;
+  clearReadAloudHighlight: (viewRef: React.ElementRef<ComponentType>) => void;
+}
+
+export const Commands: NativeCommands = codegenNativeCommands<NativeCommands>({
+  supportedCommands: [
+    'requestReadAloudText',
+    'setReadAloudHighlight',
+    'clearReadAloudHighlight',
+  ],
+});
 
 export default codegenNativeComponent<NativeProps>('EnrichedMarkdown', {
   interfaceOnly: true,

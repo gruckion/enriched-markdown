@@ -719,6 +719,11 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
   return [markdown copy];
 }
 
+- (NSString *)readAloudText
+{
+  return [self buildPlainTextFromRows];
+}
+
 - (NSString *)buildPlainTextFromRows
 {
   if (_rows.count == 0)

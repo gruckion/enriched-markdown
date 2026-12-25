@@ -54,6 +54,12 @@ export const NATIVE_ONLY_PROP_NAMES: Record<NativeOnlyPropName, true> = {
   writingDirection: true,
   numberOfLines: true,
   ellipsizeMode: true,
+  ref: true,
+  readAloudBlockColor: true,
+  readAloudWordColor: true,
+  onReadAloudText: true,
+  onReadAloudTextPress: true,
+  onReadAloudHighlightRect: true,
 };
 
 const NATIVE_ONLY_PROPS = new Set<string>(Object.keys(NATIVE_ONLY_PROP_NAMES));

@@ -32,6 +32,9 @@ typedef void (^ENRMCodeBlockWrapToggleBlock)(ENRMCodeBlockContainerView *view);
 
 @property (nonatomic, strong) StyleConfig *config;
 
+// The code as shown, for read aloud to match spoken words against.
+@property (nonatomic, readonly) NSString *readAloudText;
+
 // Header wrap toggle next to copy (iOS only); ENRMCodeBlockWrapState sets it
 // from enableCodeBlockWrapToggle.
 @property (nonatomic, assign) BOOL showsWrapButton;

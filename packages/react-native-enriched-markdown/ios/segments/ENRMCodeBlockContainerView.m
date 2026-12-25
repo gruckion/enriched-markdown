@@ -567,6 +567,11 @@ static BOOL ENRMColorIsDark(RCTUIColor *color)
   _wrappedHeightWidth = -1;
 }
 
+- (NSString *)readAloudText
+{
+  return _cachedCode ?: @"";
+}
+
 - (void)applyCodeBlockNode:(MarkdownASTNode *)node
 {
   _cachedCode = ENRMCodeBlockExtractCode(node);

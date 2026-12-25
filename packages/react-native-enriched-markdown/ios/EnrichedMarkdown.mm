@@ -7,6 +7,7 @@
 #import "ENRMLatexErrorCoordinator.h"
 #import "ENRMLinkContextMenus.h"
 #import "ENRMLinkRegexProps.h"
+#import "ENRMReadAloudHighlighter.h"
 #import "ENRMMarkdownParser.h"
 #import "ENRMTailFadeInAnimator.h"
 #import "ENRMTextInteractionUtils.h"
@@ -179,6 +180,10 @@ static char kENRMSegmentFadeAnimatorKey;
   NSWritingDirection _resolvedLayoutDirection;
 
   ENRMAtomicSize _lastCommittedSize;
+
+  ENRMReadAloudHighlighter *_readAloud;
+  // Set by requestReadAloudText; each render then reports the leaves again.
+  BOOL _readAloudTextRequested;
 }
 
 + (ComponentDescriptorProvider)componentDescriptorProvider
@@ -223,6 +228,7 @@ static char kENRMSegmentFadeAnimatorKey;
     _slotLayer.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 #endif
     [self addSubview:_slotLayer];
+    [self setUpReadAloud];
     __weak __typeof(self) weakLatexSelf = self;
     _latexErrorCoordinator =
         [[ENRMLatexErrorCoordinator alloc] initWithEmit:^BOOL(NSString *source, NSString *message, BOOL displayMode) {
@@ -1183,6 +1189,10 @@ static char kENRMSegmentFadeAnimatorKey;
   }];
   [_codeBlockWrapState sync];
 
+  if (_readAloudTextRequested) {
+    [self emitReadAloudText];
+  }
+
   CGRect contentBounds = [self contentBounds];
   if (contentBounds.size.width > 0) {
     [self setNeedsLayout];
@@ -1636,6 +1646,13 @@ static char kENRMSegmentFadeAnimatorKey;
     }
   }
 
+  if (newViewProps.readAloudBlockColor != oldViewProps.readAloudBlockColor) {
+    _readAloud.blockColor = RCTUIColorFromSharedColor(newViewProps.readAloudBlockColor);
+  }
+  if (newViewProps.readAloudWordColor != oldViewProps.readAloudWordColor) {
+    _readAloud.wordColor = RCTUIColorFromSharedColor(newViewProps.readAloudWordColor);
+  }
+
   if (newViewProps.lineBreakStrategyIOS != oldViewProps.lineBreakStrategyIOS) {
     NSString *strategy = [[NSString alloc] initWithUTF8String:newViewProps.lineBreakStrategyIOS.c_str()];
     _lineBreakStrategy = ENRMResolveLineBreakStrategy(strategy);
@@ -1688,6 +1705,10 @@ static char kENRMSegmentFadeAnimatorKey;
   const auto resetProps = std::make_shared<const EnrichedMarkdownProps>();
   _props = resetProps;
   [_renderCoordinator invalidate];
+  [_readAloud reloadWithSegmentViews:@[]];
+  _readAloudTextRequested = NO;
+  _readAloud.blockColor = nil;
+  _readAloud.wordColor = nil;
 
   for (RCTUIView *segment in _segmentViews) {
     if ([segment isKindOfClass:[EnrichedMarkdownInternalText class]]) {
@@ -1818,6 +1839,74 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
   [super mouseDown:event];
 }
 #endif
+
+#pragma mark - Read aloud
+
+- (void)setUpReadAloud
+{
+  _readAloud = [[ENRMReadAloudHighlighter alloc] initWithHost:self];
+  __weak __typeof(self) weakSelf = self;
+  _readAloud.onTextPress = ^(NSInteger leaf, NSInteger offset) {
+    __typeof(self) strongSelf = weakSelf;
+    if (!strongSelf)
+      return;
+    auto emitter = std::static_pointer_cast<EnrichedMarkdownEventEmitter const>(strongSelf->_eventEmitter);
+    if (emitter)
+      emitter->onReadAloudTextPress({.leaf = (int)leaf, .offset = (int)offset});
+  };
+  _readAloud.onRectChange = ^(CGRect rect, BOOL word) {
+    __typeof(self) strongSelf = weakSelf;
+    if (!strongSelf)
+      return;
+    auto emitter = std::static_pointer_cast<EnrichedMarkdownEventEmitter const>(strongSelf->_eventEmitter);
+    if (emitter)
+      emitter->onReadAloudHighlightRect({.y = rect.origin.y, .height = rect.size.height, .word = word ? true : false});
+  };
+}
+
+- (void)emitReadAloudText
+{
+  NSArray<ENRMReadAloudLeaf *> *leaves = [_readAloud reloadWithSegmentViews:_segmentViews];
+  auto emitter = std::static_pointer_cast<EnrichedMarkdownEventEmitter const>(_eventEmitter);
+  if (!emitter)
+    return;
+  std::vector<EnrichedMarkdownEventEmitter::OnReadAloudTextLeaves> payload;
+  payload.reserve(leaves.count);
+  for (ENRMReadAloudLeaf *leaf in leaves) {
+    payload.push_back({.kind = std::string(leaf.kind.UTF8String ?: ""), .text = std::string(leaf.text.UTF8String ?: "")});
+  }
+  emitter->onReadAloudText({.leaves = payload});
+}
+
+- (void)requestReadAloudText
+{
+  _readAloudTextRequested = YES;
+  [self emitReadAloudText];
+}
+
+- (void)setReadAloudHighlight:(NSInteger)blockLeaf
+                   blockStart:(NSInteger)blockStart
+                     blockEnd:(NSInteger)blockEnd
+                     wordLeaf:(NSInteger)wordLeaf
+                    wordStart:(NSInteger)wordStart
+                      wordEnd:(NSInteger)wordEnd
+{
+  NSRange block = blockStart >= 0 && blockEnd > blockStart ? NSMakeRange(blockStart, blockEnd - blockStart)
+                                                           : NSMakeRange(NSNotFound, 0);
+  NSRange word =
+      wordStart >= 0 && wordEnd > wordStart ? NSMakeRange(wordStart, wordEnd - wordStart) : NSMakeRange(NSNotFound, 0);
+  [_readAloud highlightBlockLeaf:blockLeaf blockRange:block wordLeaf:wordLeaf wordRange:word];
+}
+
+- (void)clearReadAloudHighlight
+{
+  [_readAloud clear];
+}
+
+- (void)handleCommand:(const NSString *)commandName args:(const NSArray *)args
+{
+  RCTEnrichedMarkdownHandleCommand(self, commandName, args);
+}
 
 - (void)emitLinkPress:(NSString *)url
 {

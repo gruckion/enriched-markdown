@@ -1,7 +1,16 @@
-import { useMemo, useCallback, useRef, useEffect } from 'react';
+import {
+  useMemo,
+  useCallback,
+  useRef,
+  useEffect,
+  useImperativeHandle,
+  type ElementRef,
+} from 'react';
 import EnrichedMarkdownTextNativeComponent from '../EnrichedMarkdownTextNativeComponent';
 import type { MarkdownStyleInternal } from '../EnrichedMarkdownTextNativeComponent';
-import EnrichedMarkdownNativeComponent from '../EnrichedMarkdownNativeComponent';
+import EnrichedMarkdownNativeComponent, {
+  Commands as EnrichedMarkdownCommands,
+} from '../EnrichedMarkdownNativeComponent';
 import {
   isLinkRecognitionEqual,
   toNativeLinkRecognition,
@@ -46,6 +55,7 @@ import type {
   MarkdownImageOccurrence,
   MarkdownImageSource,
   MarkdownLinkOccurrence,
+  ReadAloudLeaf,
 } from '../types/MarkdownTextProps';
 import type {
   LinkPressEvent,
@@ -152,6 +162,9 @@ const buildPluralTemplates = (
 
 const NO_BLOCKS: ReadonlyArray<MarkdownBlock> = [];
 
+const isReadAloudLeafKind = (kind: string): kind is ReadAloudLeaf['kind'] =>
+  kind === 'text' || kind === 'code' || kind === 'table';
+
 const defaultMd4cFlags: Md4cFlags = {
   underline: false,
   superscript: false,
@@ -206,8 +219,46 @@ export const EnrichedMarkdownText = ({
   writingDirection = 'first-strong',
   numberOfLines,
   ellipsizeMode,
+  ref,
+  readAloudBlockColor,
+  readAloudWordColor,
+  onReadAloudText,
+  onReadAloudTextPress,
+  onReadAloudHighlightRect,
   ...rest
 }: EnrichedMarkdownTextProps) => {
+  // Read aloud is GitHub flavor only; the CommonMark view has no commands.
+  const gfmRef =
+    useRef<ElementRef<typeof EnrichedMarkdownNativeComponent>>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      requestReadAloudText: () => {
+        if (gfmRef.current)
+          EnrichedMarkdownCommands.requestReadAloudText(gfmRef.current);
+      },
+      setReadAloudHighlight: (block, word) => {
+        if (!gfmRef.current) return;
+        EnrichedMarkdownCommands.setReadAloudHighlight(
+          gfmRef.current,
+          block ? block.leaf : -1,
+          block ? block.start : -1,
+          block ? block.end : -1,
+          word ? word.leaf : -1,
+          word ? word.start : -1,
+          word ? word.end : -1
+        );
+      },
+      clearReadAloudHighlight: () => {
+        if (gfmRef.current)
+          EnrichedMarkdownCommands.clearReadAloudHighlight(gfmRef.current);
+      },
+      measureInWindow: (callback) => {
+        gfmRef.current?.measureInWindow(callback);
+      },
+    }),
+    []
+  );
   // An equal config keeps the previous object, so an inline literal does not
   // re-send the prop on every render.
   const linkRecognitionRef = useRef<LinkRecognitionNative | undefined>(
@@ -402,6 +453,38 @@ export const EnrichedMarkdownText = ({
     [onLatexError]
   );
 
+  const handleReadAloudText = useCallback(
+    (
+      e: NativeSyntheticEvent<{
+        leaves: ReadonlyArray<{ kind: string; text: string }>;
+      }>
+    ) => {
+      onReadAloudText?.(
+        e.nativeEvent.leaves.map(({ kind, text }) => ({
+          kind: isReadAloudLeafKind(kind) ? kind : 'text',
+          text,
+        }))
+      );
+    },
+    [onReadAloudText]
+  );
+
+  const handleReadAloudTextPress = useCallback(
+    (e: NativeSyntheticEvent<{ leaf: number; offset: number }>) => {
+      const { leaf, offset } = e.nativeEvent;
+      onReadAloudTextPress?.({ leaf, offset });
+    },
+    [onReadAloudTextPress]
+  );
+
+  const handleReadAloudHighlightRect = useCallback(
+    (e: NativeSyntheticEvent<{ y: number; height: number; word: boolean }>) => {
+      const { y, height, word } = e.nativeEvent;
+      onReadAloudHighlightRect?.({ y, height, word });
+    },
+    [onReadAloudHighlightRect]
+  );
+
   const handleCodeBlockPress = useCallback(
     (e: NativeSyntheticEvent<CodeBlockPressEvent>) => {
       const { code, language } = e.nativeEvent;
@@ -556,8 +639,14 @@ export const EnrichedMarkdownText = ({
     return (
       <EnrichedMarkdownNativeComponent
         {...sharedProps}
+        ref={gfmRef}
         enableCodeBlockWrapToggle={enableCodeBlockWrapToggle}
         imageSources={imageSources}
+        readAloudBlockColor={readAloudBlockColor}
+        readAloudWordColor={readAloudWordColor}
+        onReadAloudText={handleReadAloudText}
+        onReadAloudTextPress={handleReadAloudTextPress}
+        onReadAloudHighlightRect={handleReadAloudHighlightRect}
       >
         {slotChildren}
       </EnrichedMarkdownNativeComponent>

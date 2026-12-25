@@ -471,6 +471,31 @@ class EnrichedMarkdownManager :
     )
   }
 
+  // Read aloud highlighting is iOS only for now; Android accepts and ignores it.
+  override fun setReadAloudBlockColor(
+    view: EnrichedMarkdown?,
+    value: Int?,
+  ) = Unit
+
+  override fun setReadAloudWordColor(
+    view: EnrichedMarkdown?,
+    value: Int?,
+  ) = Unit
+
+  override fun requestReadAloudText(view: EnrichedMarkdown?) = Unit
+
+  override fun setReadAloudHighlight(
+    view: EnrichedMarkdown?,
+    blockLeaf: Int,
+    blockStart: Int,
+    blockEnd: Int,
+    wordLeaf: Int,
+    wordStart: Int,
+    wordEnd: Int,
+  ) = Unit
+
+  override fun clearReadAloudHighlight(view: EnrichedMarkdown?) = Unit
+
   companion object {
     const val NAME = "EnrichedMarkdown"
   }

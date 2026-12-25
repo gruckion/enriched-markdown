@@ -56,6 +56,9 @@ typedef void (^TableLinkPressBlock)(NSString *url);
 
 @property (nonatomic, readonly) NSUInteger rowCount;
 
+// The cell text as shown, for read aloud to match spoken words against.
+@property (nonatomic, readonly) NSString *readAloudText;
+
 - (void)animateNewRowsFromPreviousCount:(NSUInteger)previousRowCount duration:(NSTimeInterval)duration;
 
 @end

@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import type { ColorValue, ViewProps, ViewStyle, TextStyle } from 'react-native';
 import type { MarkdownStyle, Md4cFlags } from './MarkdownStyle';
 import type { AccessibilityLabels } from './AccessibilityLabels';
@@ -167,6 +168,43 @@ export interface StreamingConfig {
    * @platform ios, android
    */
   mediaMode?: 'hidden' | 'progressive';
+}
+
+/** A view that shows text, in document order. Read aloud matches spoken words against it. */
+export interface ReadAloudLeaf {
+  /** `text` for a text view; `code` and `table` draw their own text and tint as a whole. */
+  readonly kind: 'text' | 'code' | 'table';
+  /** Offsets into it are UTF-16, as in JavaScript strings. */
+  readonly text: string;
+}
+
+/** Characters `start` to `end` of a leaf's text. */
+export interface ReadAloudRange {
+  readonly leaf: number;
+  readonly start: number;
+  readonly end: number;
+}
+
+export interface ReadAloudHighlightRect {
+  /** In the component's coordinates. */
+  readonly y: number;
+  readonly height: number;
+  /** The word's line; otherwise the first line of the block. */
+  readonly word: boolean;
+}
+
+export interface EnrichedMarkdownTextHandle {
+  /** Reports the leaves to `onReadAloudText` now and after each later render. */
+  requestReadAloudText: () => void;
+  /** Tints the block and the word. A render clears it, because its ranges may no longer hold. */
+  setReadAloudHighlight: (
+    block: ReadAloudRange | null,
+    word: ReadAloudRange | null
+  ) => void;
+  clearReadAloudHighlight: () => void;
+  measureInWindow: (
+    callback: (x: number, y: number, width: number, height: number) => void
+  ) => void;
 }
 
 export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
@@ -640,4 +678,42 @@ export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
    * @platform ios, android, web
    */
   onLinksChange?: (links: MarkdownLinkOccurrence[]) => void;
+  /**
+   * Read aloud: tint of the block being read. Use a translucent color, so the
+   * selection shows through.
+   *
+   * Only applies when `flavor="github"`.
+   * @platform ios
+   */
+  readAloudBlockColor?: ColorValue;
+  /**
+   * Read aloud: tint of the word being spoken, drawn over the block tint.
+   *
+   * Only applies when `flavor="github"`.
+   * @platform ios
+   */
+  readAloudWordColor?: ColorValue;
+  /**
+   * The leaves after `requestReadAloudText`, and again after each render.
+   *
+   * Only applies when `flavor="github"`.
+   * @platform ios
+   */
+  onReadAloudText?: (leaves: ReadonlyArray<ReadAloudLeaf>) => void;
+  /**
+   * A plain tap on a text leaf while a read-aloud highlight shows. Taps on
+   * links, images and selections do not count.
+   *
+   * Only applies when `flavor="github"`.
+   * @platform ios
+   */
+  onReadAloudTextPress?: (position: { leaf: number; offset: number }) => void;
+  /**
+   * The highlighted line, when it moves.
+   *
+   * Only applies when `flavor="github"`.
+   * @platform ios
+   */
+  onReadAloudHighlightRect?: (rect: ReadAloudHighlightRect) => void;
+  ref?: Ref<EnrichedMarkdownTextHandle>;
 }

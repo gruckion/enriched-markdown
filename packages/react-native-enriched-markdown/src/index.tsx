@@ -1,5 +1,11 @@
 export type { LinkVariantStyle, LinkPillStyle } from './types/MarkdownStyle';
-export type { LinkPillContent } from './types/MarkdownTextProps';
+export type {
+  LinkPillContent,
+  EnrichedMarkdownTextHandle,
+  ReadAloudHighlightRect,
+  ReadAloudLeaf,
+  ReadAloudRange,
+} from './types/MarkdownTextProps';
 export type {
   LinkContextMenuItem,
   LinkRecognition,

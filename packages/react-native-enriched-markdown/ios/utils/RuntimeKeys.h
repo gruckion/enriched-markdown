@@ -32,6 +32,10 @@ extern void *kListMarkerDrawerKey;
 // Used by TextViewLayoutManager for code block background drawing
 extern void *kCodeBlockBackgroundKey;
 
+// Key for storing ENRMReadAloudTint on NSLayoutManager
+// Used by TextViewLayoutManager to draw the read-aloud block and word
+extern void *kReadAloudTintKey;
+
 // Custom attribute keys for markdown type tracking (used for Copy Markdown)
 extern NSString *const MarkdownTypeAttributeName;
 
